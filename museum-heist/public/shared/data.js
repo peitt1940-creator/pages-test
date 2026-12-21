@@ -1,7 +1,7 @@
 // 博物館大盜：共用資料（伺服器與網頁都會讀這份）
 // 換展品、調角色數值只要改這個檔案。
 
-export const VERSION = 'v1';
+export const VERSION = 'v1.1';
 
 export const CONFIG = {
   tickRate: 20,          // 伺服器每秒計算次數

@@ -14,6 +14,7 @@ const PORT = Number(process.env.PORT) || 10000;
 const TEACHER_PASSWORD = process.env.TEACHER_PASSWORD || '';
 const STARTED = new Date();
 if (process.env.FAST_TEST) { CONFIG.roundSeconds = Number(process.env.FAST_TEST) || 30; CONFIG.pickSeconds = 2; CONFIG.resultSeconds = 2; }
+if (process.env.DEMO_ROUNDS) { CONFIG.roundsPerMatch = Number(process.env.DEMO_ROUNDS); CONFIG.pickSeconds = 6; CONFIG.resultSeconds = 5; }
 
 // ── 靜態檔案（先壓縮放記憶體，省流量） ──
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.ico': 'image/x-icon' };

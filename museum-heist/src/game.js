@@ -186,7 +186,10 @@ export class Round {
 
     // 展品：本局抽 6 件，其中 2 件是鎮館之寶
     const pool = ARTIFACTS.slice().sort(() => Math.random() - 0.5).slice(0, map.artSpots.length);
-    const treasureIdx = new Set([0, 1, 2, 3, 4, 5].sort(() => Math.random() - 0.5).slice(0, 2));
+    // v1.1：鎮館之寶放在離出口最遠的 3 件裡，隨機挑 2 件
+    const exitDist = (s) => Math.min(...map.exits.map((e) => Math.abs(e.x - s.x) + Math.abs(e.y - s.y)));
+    const far = map.artSpots.map((s, i) => [i, exitDist(s)]).sort((a, b) => b[1] - a[1]).slice(0, 3).map((x) => x[0]);
+    const treasureIdx = new Set(far.sort(() => Math.random() - 0.5).slice(0, 2));
     this.arts = map.artSpots.map((s, i) => ({
       id: pool[i].id, name: pool[i].name, shape: pool[i].shape, x: s.x, y: s.y, room: s.room,
       treasure: treasureIdx.has(i), value: treasureIdx.has(i) ? 300 : 100, state: 'home', carrier: null, stolenBy: null,

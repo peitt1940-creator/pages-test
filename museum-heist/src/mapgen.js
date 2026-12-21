@@ -145,7 +145,10 @@ function tryGenerate(seed, opts, plain) {
     exits.some((e) => Math.abs(e.x - (x + 0.5)) + Math.abs(e.y - (y + 0.5)) < 3.2);
 
   // 展品位置：放在展櫃上（把一格地板變成展櫃），每間展廳最多一件
-  const artRooms = shuffle(rooms.filter((rm) => rm.id !== guardRoomId).map((rm) => rm.id), r);
+  // v1.1：出口所在的展廳排到最後才用，避免大盜一出生就摸到文物
+  const exitRoomIds = new Set(exits.map((e) => e.room));
+  const nonGuard = rooms.filter((rm) => rm.id !== guardRoomId).map((rm) => rm.id);
+  const artRooms = [...shuffle(nonGuard.filter((id) => !exitRoomIds.has(id)), r), ...shuffle(nonGuard.filter((id) => exitRoomIds.has(id)), r)];
   const artSpots = [];
   for (const rid of artRooms) {
     const rm = rooms[rid];

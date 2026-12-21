@@ -577,3 +577,6 @@ socket.on('final', (d) => {
 // iPad：避免雙擊縮放、橡皮筋捲動
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('touchmove', (e) => { if (S.screen === 'game') e.preventDefault(); }, { passive: false });
+
+// 測試用：網址加 ?debug=1 才開放，平常不會出現
+if (params.get('debug') === '1') window.__mh = { S, socket };
