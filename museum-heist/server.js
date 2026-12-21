@@ -41,7 +41,7 @@ const server = http.createServer((req, res) => {
   const f = files.get(url === '/' ? '/index.html' : url);
   if (!f) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return res.end('找不到這個頁面'); }
   if (req.headers['if-none-match'] === f.etag) { res.writeHead(304); return res.end(); }
-  const headers = { 'content-type': f.type, etag: f.etag, 'cache-control': url === '/' || url.endsWith('.html') ? 'no-cache' : 'public, max-age=3600' };
+  const headers = { 'content-type': f.type, etag: f.etag, 'cache-control': url.startsWith('/vendor/') ? 'public, max-age=86400' : 'no-cache' };
   if (f.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
     headers['content-encoding'] = 'gzip';
     res.writeHead(200, headers); return res.end(f.gz);
