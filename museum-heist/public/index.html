@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#141a2e">
+<title>博物館大盜</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="rotate" class="overlay">請把 iPad 轉成橫的 ↻</div>
+
+<div id="wake" class="overlay show">
+  <div class="card center">
+    <div class="spinner"></div>
+    <h2>伺服器喚醒中…</h2>
+    <p>閒置一段時間後，伺服器大約要 1 分鐘才會醒來。<br>好了會自動進入。</p>
+  </div>
+</div>
+
+<!-- 首頁 -->
+<section id="home" class="screen">
+  <div class="hero">
+    <div class="logo">博物館大盜</div>
+    <div class="sub">夜晚的博物館，大盜要把文物運出去，守衛要守住它們。</div>
+    <div class="row gap">
+      <button class="big primary" id="btnJoin">加入遊戲</button>
+      <button class="big ghost" id="btnTeacher">老師開房</button>
+    </div>
+    <div class="ver" id="ver"></div>
+  </div>
+</section>
+
+<!-- 學生加入 -->
+<section id="join" class="screen">
+  <div class="card">
+    <h2>加入遊戲</h2>
+    <label>房號<input id="inCode" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 位數字"></label>
+    <label>暱稱（最多 8 個字，不用真名）<input id="inName" maxlength="8" autocomplete="off" placeholder="例如：午夜黑貓"></label>
+    <div class="err" id="joinErr"></div>
+    <div class="row gap"><button class="ghost" data-go="home">返回</button><button class="primary" id="btnDoJoin">加入</button></div>
+  </div>
+</section>
+
+<!-- 老師登入 -->
+<section id="teacher" class="screen">
+  <div class="card">
+    <h2>老師開房</h2>
+    <div id="pwBox">
+      <label>老師密碼<input id="inPw" type="password" autocomplete="current-password"></label>
+      <p class="hint">輸入一次，這台裝置會記住。</p>
+    </div>
+    <div class="err" id="teacherErr"></div>
+    <div class="row gap"><button class="ghost" data-go="home">返回</button><button class="primary" id="btnCreate">建立房間</button></div>
+    <button class="link" id="btnForget">這台裝置不要再記住密碼</button>
+  </div>
+</section>
+
+<!-- 老師大廳 -->
+<section id="hostLobby" class="screen">
+  <div class="split">
+    <div class="card center">
+      <div class="label">房號</div>
+      <div class="code" id="hostCode">----</div>
+      <div id="qr" class="qr"></div>
+      <div class="hint" id="joinUrl"></div>
+    </div>
+    <div class="card grow">
+      <h2>玩家 <span id="pCount">0</span>/6</h2>
+      <ul id="hostPlayers" class="plist"></ul>
+      <p class="hint">2～6 人可以開始。系統會自動分配陣營，每局交換，一場 3 局。</p>
+      <div class="err" id="hostErr"></div>
+      <div class="row gap"><button class="ghost" id="btnCloseRoom">離開</button><button class="primary big" id="btnStart">開始比賽</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- 學生大廳 -->
+<section id="lobby" class="screen">
+  <div class="card center">
+    <div class="label">房號 <b id="lobbyCode"></b></div>
+    <h2>嗨，<span id="lobbyName"></span>！等老師開始</h2>
+    <ul id="lobbyPlayers" class="plist inline"></ul>
+    <p class="hint">比賽開始前，可以先想想：大盜要怎麼分工？守衛要守哪裡？</p>
+  </div>
+</section>
+
+<!-- 選角 -->
+<section id="pick" class="screen">
+  <div class="pickTop"><span id="pickRound"></span><span id="pickTeam"></span><span id="pickTimer" class="timer"></span></div>
+  <div class="pickGoal" id="pickGoal"></div>
+  <div id="pickCards" class="cards"></div>
+  <div id="pickList" class="pickList"></div>
+</section>
+
+<!-- 遊戲 -->
+<section id="game" class="screen">
+  <canvas id="view"></canvas>
+  <div id="vision"></div>
+  <div class="hud top">
+    <div class="pill" id="hudRound"></div>
+    <div class="pill timer" id="hudTimer">4:00</div>
+    <div class="pill loot"><span>已偷走</span><div class="bar"><i id="lootBar"></i><b class="goal"></b></div><span id="lootTxt"></span></div>
+    <div class="pill role" id="hudRole"></div>
+  </div>
+  <canvas id="minimap" title="點一下放大"></canvas>
+  <div id="feed"></div>
+  <div id="statusLine"></div>
+  <div id="joy"><div id="joyBase"><div id="joyKnob"></div></div></div>
+  <div id="btns">
+    <button id="bAct" class="act">互動</button>
+    <button id="bSkill" class="skill">技能<i class="cd"></i></button>
+    <button id="bItem0" class="item"></button>
+    <button id="bItem1" class="item"></button>
+    <button id="bWatch" class="tool">監控</button>
+    <button id="bMap" class="tool">門禁<br>強光</button>
+    <button id="bSig" class="sig">訊號</button>
+  </div>
+  <div id="sigPanel" class="panel"></div>
+  <div id="camPanel" class="panel"></div>
+  <div id="bigMap" class="overlay"><canvas id="bigMapCv"></canvas><div class="bigMapTip" id="bigMapTip"></div><button class="ghost close" id="bigMapClose">關閉</button></div>
+  <div id="progress"><div class="ring"><i></i></div><span></span></div>
+  <div id="toast"></div>
+  <!-- 老師觀戰 -->
+  <div id="hostSide">
+    <h3>觀戰</h3>
+    <ul id="hostRoster"></ul>
+    <button class="ghost small" id="btnStopMatch">結束這場，回大廳</button>
+  </div>
+</section>
+
+<!-- 每局結果 -->
+<div id="result" class="overlay">
+  <div class="card center">
+    <h1 id="resTitle"></h1>
+    <p id="resReason"></p>
+    <p id="resLoot"></p>
+    <p class="hint" id="resNext"></p>
+  </div>
+</div>
+
+<!-- 最終 -->
+<section id="final" class="screen">
+  <div class="finalWrap">
+    <h1>比賽結束</h1>
+    <div class="finalGrid">
+      <div class="card"><h2>排名</h2><ol id="finalScores"></ol></div>
+      <div class="card grow"><h2>今晚的文物</h2><div id="finalArts"></div></div>
+    </div>
+    <div class="row gap center"><button class="primary" id="btnBackLobby">回大廳</button></div>
+  </div>
+</section>
+
+<script src="/vendor/qrcode.js"></script>
+<script src="/socket.io/socket.io.min.js"></script>
+<script type="module" src="/client.js"></script>
+</body>
+</html>

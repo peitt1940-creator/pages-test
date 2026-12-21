@@ -1,0 +1,20 @@
+{
+  "name": "museum-heist",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "博物館大盜：2～6 人非對稱即時連線遊戲",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/sim-test.js"
+  },
+  "engines": { "node": "22.x" },
+  "dependencies": {
+    "socket.io": "4.8.1",
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "socket.io-client": "4.8.1"
+  }
+}
