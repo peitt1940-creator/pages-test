@@ -1,0 +1,14 @@
+# Render 設定：博物館大盜（程式在 museum-heist 資料夾）
+services:
+  - type: web
+    name: museum-heist
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: museum-heist
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: TEACHER_PASSWORD
+        sync: false
