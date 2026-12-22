@@ -84,7 +84,7 @@ export class Match {
     const { teams } = this.assignTeams();
     this.pick = { teams, chars: {} };
     this.phase = 'pick';
-    const pickSec = this.opts.solo ? 2.5 : CONFIG.pickSeconds;
+    const pickSec = this.opts.solo ? 1 : CONFIG.pickSeconds; // v1.5：單人不顯示選角頁，只留 1 秒讓畫面準備
     if (this.opts.solo) this.pick.chars[this.opts.solo.humanId] = this.opts.solo.char;
     this.phaseEndsAt = now() + pickSec;
     this.sendPick();

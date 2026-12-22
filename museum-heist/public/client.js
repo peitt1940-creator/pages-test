@@ -67,7 +67,7 @@ $('btnDoJoin').onclick = async () => {
   if (!name) return ($('joinErr').textContent = '請輸入暱稱');
   const r = await ask('join', { code, name });
   if (!r?.ok) return ($('joinErr').textContent = r?.msg || '加入失敗');
-  S.pid = r.pid; S.name = r.name; S.code = r.code; S.isHost = false;
+  S.pid = r.pid; S.name = r.name; S.code = r.code; S.isHost = false; S.solo = false;
   sessionStorage.setItem('mh_player', JSON.stringify({ code: r.code, pid: r.pid, key: r.key }));
   sessionStorage.removeItem('mh_host');
   enterLobby();
@@ -85,6 +85,9 @@ function renderSoloChars() {
   if (!pool.some((c) => c.id === SOLO.char)) SOLO.char = pool[0].id;
   document.querySelectorAll('#solo [data-mode]').forEach((b) => b.classList.toggle('sel', b.dataset.mode === SOLO.mode));
   document.querySelectorAll('#solo [data-team]').forEach((b) => b.classList.toggle('sel', b.dataset.team === SOLO.team));
+  $('soloGoal').textContent = SOLO.team === 'thief'
+    ? '目標：4 分鐘內把文物送到綠色出口，總價值達到全館 60%。被抓的隊友可以去警衛室救出來。'
+    : '目標：守住文物到時間結束，或把所有大盜關進警衛室。碰到大盜就能抓人。';
   const box = $('soloChars'); box.innerHTML = '';
   for (const c of pool) {
     const el = document.createElement('div');
@@ -206,6 +209,12 @@ socket.on('toast', (d) => toast(d.text));
 // ── 選角 ──
 socket.on('pick', (d) => {
   $('result').classList.remove('show');
+  // v1.5：單人挑戰在設定畫面已經選好角色，不再跳出選角頁，直接等遊戲開始
+  if (S.solo && !S.isHost && d.list.find((x) => x.id === S.pid)?.char) {
+    S.pickData = d;
+    $('btnSoloGo').disabled = true; $('btnSoloGo').textContent = '準備中…';
+    return;
+  }
   S.pickData = d; S.pickEnds = performance.now() / 1000 + d.endsIn;
   const mine = d.list.find((x) => x.id === S.pid);
   $('pickRound').textContent = `第 ${d.round} / ${d.of} 局`;
@@ -241,12 +250,14 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 let view = null;
 socket.on('roundStart', (st) => {
   $('result').classList.remove('show');
+  $('btnSoloGo').disabled = false; $('btnSoloGo').textContent = '開始挑戰';
   if (!view) {
     try { view = new View($('view')); }
     catch (e) {
       // 沒有 3D 繪圖功能（WebGL）的瀏覽器：告訴使用者，不要卡在選角畫面
       console.error(e);
       $('pickGoal').textContent = '這台裝置的瀏覽器打不開 3D 畫面（WebGL），請換 iPad 或電腦上的 Chrome、Safari 再試。';
+      if (S.solo) { $('pickRound').textContent = ''; $('pickTeam').innerHTML = ''; $('pickCards').innerHTML = ''; $('pickList').innerHTML = ''; }
       show('pick');
       return;
     }

@@ -290,3 +290,6 @@ body.kb #statusLine { bottom: 34px; }
 #game.host #keyHint { display: none !important; }
 /* 手機橫拿的老師大廳：房號和 QR code 收小，一個畫面放得下 */
 @media (max-height: 500px) { .code { font-size: 52px; } .qr { width: 150px; height: 150px; } .logo { font-size: 44px; } .sub { margin: 6px 0 14px; } }
+
+/* v1.5 單人設定畫面的目標說明（原本在選角頁） */
+.soloGoal { color: var(--text); margin: 10px 0 0; }

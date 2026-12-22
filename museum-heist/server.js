@@ -185,7 +185,7 @@ io.on('connection', (socket) => {
     if (!mode || !team || !char) return cb({ ok: false, msg: '請選好模式、陣營和角色' });
     const name = cleanName(d?.name) || '玩家';
     // 同一個連線只留一間單人房：先關掉舊的
-    if (room?.solo) { closeRoom(room.code, null); room = null; pid = null; }
+    if (room?.solo) { socket.leave('room:' + room.code); closeRoom(room.code, null); room = null; pid = null; } // v1.5：先離開舊房，舊房關閉時不會把畫面切回大廳
     if ([...rooms.values()].filter((r) => r.solo).length >= MAX_SOLO) return cb({ ok: false, msg: '現在玩單人挑戰的人太多了，請稍後再試' });
     const code = newCode();
     if (!code) return cb({ ok: false, msg: '請稍後再試' });
