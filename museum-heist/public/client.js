@@ -21,7 +21,7 @@ $('ver').textContent = '版本 ' + VERSION;
 function show(id) {
   document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('show', s.id === id));
   S.screen = id;
-  $('rotate').classList.toggle('need', id === 'game' && !S.isHost);
+  // v1.4：手機、平板直拿橫拿都能玩，不再要求轉成橫的
 }
 document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => show(b.dataset.go)));
 const params = new URLSearchParams(location.search);
@@ -527,23 +527,36 @@ function sendInput(force) {
 }
 setInterval(() => S.screen === 'game' && sendInput(), 120);
 
-// 鍵盤（電腦測試用）
+// 鍵盤（電腦用）v1.4：改用實體按鍵位置，中文輸入法、大寫鎖定、按住 Shift 時都有效
 const keys = new Set();
+const CODE = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', ArrowUp: 'arrowup', ArrowDown: 'arrowdown', ArrowLeft: 'arrowleft', ArrowRight: 'arrowright', ShiftLeft: 'shift', ShiftRight: 'shift', KeyE: 'e', Space: ' ', KeyQ: 'q', Digit1: '1', Digit2: '2', Numpad1: '1', Numpad2: '2', KeyM: 'm' };
+const keyOf = (e) => CODE[e.code] || (e.key || '').toLowerCase();
 window.addEventListener('keydown', (e) => {
   if (S.screen !== 'game' || e.target.tagName === 'INPUT') return;
+  const k = keyOf(e);
+  document.body.classList.add('kb'); // 有在用鍵盤 → 顯示鍵盤說明
+  if (k === ' ' || k.startsWith('arrow')) e.preventDefault();
   if (e.repeat) return;
-  keys.add(e.key.toLowerCase());
-  if (e.key === 'e' || e.key === ' ') socket.emit('act', { on: true });
-  if (e.key === 'q') socket.emit('skill');
-  if (e.key === '1') socket.emit('item', { slot: 0 });
-  if (e.key === '2') socket.emit('item', { slot: 1 });
-  if (e.key === 'm') openBigMap();
+  keys.add(k);
+  if (k === 'e' || k === ' ') socket.emit('act', { on: true });
+  if (k === 'q') socket.emit('skill');
+  if (k === '1') socket.emit('item', { slot: 0 });
+  if (k === '2') socket.emit('item', { slot: 1 });
+  if (k === 'm') openBigMap();
   keyInput();
 });
 window.addEventListener('keyup', (e) => {
-  keys.delete(e.key.toLowerCase());
-  if (e.key === 'e' || e.key === ' ') socket.emit('act', { on: false });
+  const k = keyOf(e);
+  keys.delete(k);
+  if (S.screen !== 'game') return;
+  if (k === 'e' || k === ' ') socket.emit('act', { on: false });
   keyInput();
+});
+window.addEventListener('blur', () => {
+  if (!keys.size) return;
+  const acting = keys.has('e') || keys.has(' ');
+  keys.clear();
+  if (S.screen === 'game') { if (acting) socket.emit('act', { on: false }); keyInput(); }
 });
 function keyInput() {
   if (joyId !== null) return;

@@ -242,6 +242,12 @@ export class View {
     const w = this.canvas.clientWidth || window.innerWidth, h = this.canvas.clientHeight || window.innerHeight;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    // v1.4：直拿的手機或平板，畫面變窄，把垂直視角放大，左右看到的範圍維持跟橫拿差不多
+    const a = w / h, base = 42;
+    if (a < 1.25) {
+      const hf = 2 * Math.atan(Math.tan((base / 2) * Math.PI / 180) * 1.25);
+      this.camera.fov = Math.min(78, 2 * Math.atan(Math.tan(hf / 2) / a) * 180 / Math.PI);
+    } else this.camera.fov = base;
     this.camera.updateProjectionMatrix();
   }
 

@@ -158,3 +158,135 @@ button.seg.guard.sel { border-color: var(--guard); box-shadow: 0 0 0 4px rgba(74
 #soloChars .ccard h3 { font-size: 19px; } #soloChars .ccard p { font-size: 13.5px; margin: 4px 0; }
 .soloWrap .hint { margin: 6px 0 2px; }
 .finalSolo { text-align: center; font-size: 20px; color: var(--gold); margin: 10px 0 4px; min-height: 0; }
+
+/* ═══ v1.4 響應式：手機（直／橫）、平板、電腦 ═══
+   --k 是遊戲按鈕和搖桿的縮放比例；--mm 是小地圖大小 */
+:root { --k: 1; --mm: 220px; }
+@media (max-width: 900px), (max-height: 700px) { :root { --k: 0.85; --mm: 180px; } }
+@media (max-width: 600px), (max-height: 500px) { :root { --k: 0.7; --mm: 128px; } }
+@media (max-width: 380px), (max-height: 380px) { :root { --k: 0.62; --mm: 110px; } }
+
+/* 非遊戲畫面：內容太長就捲動，而且不會把上面切掉 */
+.screen:not(#game) { overflow-y: auto; -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+.screen:not(#game) > * { margin: auto; }
+.logo { font-size: clamp(40px, 9vw, 72px); letter-spacing: clamp(3px, 1vw, 8px); }
+.sub { font-size: clamp(15px, 2.6vw, 20px); margin: 10px 0 clamp(16px, 4vh, 34px); }
+.hero .row { flex-wrap: wrap; justify-content: center; }
+button.big { font-size: clamp(17px, 2.8vw, 22px); padding: clamp(12px, 1.8vw, 16px) clamp(20px, 4vw, 34px); }
+.card { padding: clamp(16px, 3vw, 26px) clamp(16px, 3.5vw, 30px); }
+.split { flex-wrap: wrap; justify-content: center; }
+.split > .card { flex: 1 1 300px; }
+.code { font-size: clamp(54px, 10vw, 88px); }
+.qr { width: clamp(160px, 26vw, 240px); height: clamp(160px, 26vw, 240px); }
+.plist li { font-size: clamp(16px, 2.4vw, 20px); }
+
+/* 選角卡片 */
+#pick { justify-content: flex-start; padding: 16px 12px; }
+#pick > * { margin-left: auto; margin-right: auto; }
+#pick > .pickTop { margin-top: auto; } #pick > .pickList { margin-bottom: auto; }
+.pickTop { font-size: clamp(18px, 3vw, 24px); gap: clamp(10px, 2vw, 22px); flex-wrap: wrap; justify-content: center; }
+.pickGoal { font-size: clamp(14px, 2.2vw, 17px); text-align: center; max-width: 900px; }
+.ccard { width: clamp(150px, 19vw, 210px); padding: clamp(10px, 1.6vw, 16px); }
+.ccard h3 { font-size: clamp(17px, 2.4vw, 22px); }
+.ccard p { font-size: clamp(12.5px, 1.7vw, 15px); }
+
+/* 單人挑戰設定 */
+#soloChars { flex-wrap: wrap; }
+#soloChars .ccard { width: clamp(150px, 18vw, 200px); }
+button.seg { min-width: 0; flex: 1 1 200px; font-size: clamp(17px, 2.4vw, 20px); }
+.soloLabel { width: 100%; }
+@media (min-width: 700px) { .soloLabel { width: 64px; } }
+
+/* 結束畫面 */
+.finalWrap { height: auto; min-height: 100%; }
+.finalGrid { flex-wrap: wrap; }
+.finalGrid .card { flex: 1 1 260px; max-width: none; }
+.finalGrid .card.grow { flex: 3 1 420px; }
+#finalArts { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+#result .card { width: min(92vw, 640px); }
+#result h1 { font-size: clamp(28px, 6vw, 46px); }
+
+/* 遊戲畫面 */
+#minimap { width: var(--mm); height: var(--mm); }
+.hud.top { right: calc(var(--mm) + 24px + var(--safe-r)); gap: calc(10px * var(--k)); }
+.pill { font-size: calc(17px * var(--k)); padding: calc(8px * var(--k)) calc(14px * var(--k)); }
+.loot .bar { width: calc(140px * var(--k)); }
+#feed { top: calc(64px * var(--k) + 8px); }
+#feed div { font-size: calc(16px * var(--k)); padding: calc(6px * var(--k)) calc(12px * var(--k)); }
+#statusLine { font-size: calc(18px * var(--k)); width: max-content; max-width: 60vw; }
+#joyBase { width: calc(150px * var(--k)); height: calc(150px * var(--k)); left: calc(30px * var(--k) + var(--safe-l)); bottom: calc(30px * var(--k) + var(--safe-b)); }
+#joyKnob { width: calc(66px * var(--k)); height: calc(66px * var(--k)); left: calc(42px * var(--k)); top: calc(42px * var(--k)); }
+#btns { width: calc(300px * var(--k)); height: calc(250px * var(--k)); right: calc(14px * var(--k) + var(--safe-r)); bottom: calc(14px * var(--k) + var(--safe-b)); }
+#bAct { width: calc(120px * var(--k)); height: calc(120px * var(--k)); font-size: calc(22px * var(--k)); }
+#bSkill { width: calc(86px * var(--k)); height: calc(86px * var(--k)); right: calc(130px * var(--k)); bottom: calc(6px * var(--k)); font-size: calc(17px * var(--k)); }
+.item { width: calc(72px * var(--k)); height: calc(72px * var(--k)); font-size: calc(15px * var(--k)); }
+#bItem0 { right: calc(26px * var(--k)); bottom: calc(132px * var(--k)); } #bItem1 { right: calc(108px * var(--k)); bottom: calc(110px * var(--k)); }
+.tool { width: calc(82px * var(--k)); height: calc(82px * var(--k)); font-size: calc(16px * var(--k)); }
+#bWatch { right: calc(20px * var(--k)); bottom: calc(130px * var(--k)); } #bMap { right: calc(110px * var(--k)); bottom: calc(104px * var(--k)); }
+#bSig { width: calc(60px * var(--k)); height: calc(60px * var(--k)); right: calc(220px * var(--k)); bottom: calc(120px * var(--k)); font-size: calc(14px * var(--k)); }
+.panel { right: calc(330px * var(--k) + var(--safe-r)); bottom: calc(70px * var(--k)); }
+.panel button { font-size: calc(17px * var(--k)); }
+#toast { font-size: calc(20px * var(--k)); max-width: 86vw; text-align: center; }
+#hostSide { width: clamp(180px, 22vw, 250px); }
+#game.host #feed { left: calc(clamp(180px, 22vw, 250px) + 26px); }
+#bigMap .close { top: calc(10px + env(safe-area-inset-top, 0px)); }
+
+/* 手機直拿：上方資訊排成兩行、小地圖放右上，按鈕和搖桿在下方 */
+@media (orientation: portrait) and (max-width: 700px) {
+  .hud.top { right: calc(var(--mm) + 16px); top: calc(8px + env(safe-area-inset-top, 0px)); }
+  #minimap { top: calc(8px + env(safe-area-inset-top, 0px)); }
+  #feed { top: calc(var(--mm) + 16px + env(safe-area-inset-top, 0px)); max-width: 92%; }
+  #joy { width: 50%; height: 45%; }
+  #statusLine { bottom: calc(250px * var(--k) + 30px + var(--safe-b)); max-width: 90vw; }
+  .panel { right: 10px; left: 10px; bottom: calc(260px * var(--k) + 20px); grid-template-columns: repeat(2, 1fr); }
+  #hostSide { top: auto; bottom: 10px; max-height: 40vh; overflow: auto; }
+  #game.host #feed { left: 14px; }
+}
+/* 手機橫拿：高度很矮，資訊縮小 */
+@media (max-height: 500px) and (orientation: landscape) {
+  #feed { max-width: 38%; }
+  #feed div:nth-child(n+4) { display: none; }
+  .loot > span:first-child { display: none; }
+}
+
+/* 電腦：顯示鍵盤說明（有滑鼠、沒有觸控的裝置才會出現） */
+#keyHint { display: none; position: absolute; left: 50%; transform: translateX(-50%); bottom: 6px; font-size: 13px; color: var(--muted); background: rgba(15,20,36,.7); padding: 4px 12px; border-radius: 10px; pointer-events: none; white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) {
+  #keyHint { display: block; }
+  #statusLine { bottom: 34px; }
+}
+body.kb #keyHint { display: block; }
+body.kb #statusLine { bottom: 34px; }
+
+/* v1.4 手機與矮螢幕：卡片、按鈕、文字收小一點 */
+@media (max-height: 500px), (max-width: 600px) {
+  .card { padding: 14px 16px; }
+  .finalWrap { gap: 10px; }
+  #finalScores li { font-size: 17px; }
+  .art h3 { font-size: 17px; } .art p { font-size: 14px; }
+  button.seg { padding: 6px 12px; font-size: 16px; } button.seg small { font-size: 12.5px; }
+  .cards { gap: 10px; }
+  .ccard .dot, #soloChars .ccard .dot { width: 28px; height: 28px; margin-bottom: 4px; }
+  .ccard h3, #soloChars .ccard h3 { font-size: 17px; }
+  .ccard p, #soloChars .ccard p { font-size: 12.5px; margin: 3px 0; }
+  .soloWrap { padding: 12px 14px 18px; }
+  .soloRow { margin: 5px 0; gap: 8px; }
+}
+/* 手機直拿：角色卡一排兩張 */
+@media (max-width: 600px) {
+  .cards, #soloChars { width: 100%; margin-left: 0; margin-right: 0; }
+  .ccard, #soloChars .ccard { width: calc(50% - 5px); padding: 10px; }
+}
+/* 手機橫拿：角色卡一排五張 */
+@media (max-height: 500px) and (min-width: 601px) {
+  .ccard, #soloChars .ccard { width: 150px; padding: 10px; }
+  #pick { padding: 8px 12px; }
+}
+/* 平板直拿：角色卡一排三張、大一點 */
+@media (orientation: portrait) and (min-width: 700px) {
+  .ccard, #soloChars .ccard { width: calc(33.3% - 10px); max-width: 250px; }
+  #pickCards { max-width: 800px; }
+}
+#game.host #keyHint { display: none !important; }
+/* 手機橫拿的老師大廳：房號和 QR code 收小，一個畫面放得下 */
+@media (max-height: 500px) { .code { font-size: 52px; } .qr { width: 150px; height: 150px; } .logo { font-size: 44px; } .sub { margin: 6px 0 14px; } }
