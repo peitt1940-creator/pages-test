@@ -241,7 +241,16 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 let view = null;
 socket.on('roundStart', (st) => {
   $('result').classList.remove('show');
-  if (!view) view = new View($('view'));
+  if (!view) {
+    try { view = new View($('view')); }
+    catch (e) {
+      // 沒有 3D 繪圖功能（WebGL）的瀏覽器：告訴使用者，不要卡在選角畫面
+      console.error(e);
+      $('pickGoal').textContent = '這台裝置的瀏覽器打不開 3D 畫面（WebGL），請換 iPad 或電腦上的 Chrome、Safari 再試。';
+      show('pick');
+      return;
+    }
+  }
   st.tilesArr = Array.from(st.tiles, Number);
   S.st = st; S.role = st.role; S.snaps = []; S.me = null; S.local = null; S.watching = []; S.feed = [];
   S.clockOff = st.serverNow - Date.now() / 1000;
