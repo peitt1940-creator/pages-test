@@ -7,6 +7,18 @@ const now = () => Date.now() / 1000;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const round1 = (v) => Math.round(v * 100) / 100;
 
+// v1.3：所有房間共用一個計時器（原本每間房各一個，房間多時很耗 CPU）
+const ACTIVE = new Set();
+let LOOP = null;
+function schedule(m) {
+  ACTIVE.add(m);
+  if (!LOOP) LOOP = setInterval(() => { for (const x of [...ACTIVE]) { try { x.step(); } catch (e) { console.error('[錯誤] 遊戲迴圈', e); ACTIVE.delete(x); } } }, 1000 / CONFIG.tickRate);
+}
+function unschedule(m) {
+  ACTIVE.delete(m);
+  if (!ACTIVE.size && LOOP) { clearInterval(LOOP); LOOP = null; }
+}
+
 export class Match {
   constructor(room, opts = {}) {
     this.room = room;               // { players: Map, emitTo(id, ev, data), broadcast(ev, data) }
@@ -21,6 +33,10 @@ export class Match {
   }
 
   log(...a) { if (!this.opts.quiet) console.log(`[房間 ${this.room.code}]`, ...a); }
+
+  // v1.3：單人模式只打 1 局；opts.solo = { humanId, team, char, mode, diff, bots: Map(id → Bot), teams }
+  get rounds() { return this.opts.solo ? 1 : CONFIG.roundsPerMatch; }
+  get resultSeconds() { return this.opts.solo ? Math.min(6, CONFIG.resultSeconds) : CONFIG.resultSeconds; }
 
   // ── 比賽流程 ──────────────────────────────────────
   start() {
@@ -41,7 +57,7 @@ export class Match {
   }
 
   stop() {
-    clearInterval(this.timer); this.timer = null;
+    unschedule(this); this.timer = null;
     clearTimeout(this.phaseTimer);
     this.phase = 'lobby';
     this.round = null;
@@ -49,6 +65,7 @@ export class Match {
   }
 
   assignTeams() {
+    if (this.opts.solo) return { teams: { ...this.opts.solo.teams } };
     const ids = this.roster.filter((id) => this.room.players.has(id));
     const [nT, nG] = TEAM_SPLIT[ids.length] || TEAM_SPLIT[Math.min(6, Math.max(2, ids.length))];
     const order = ids.map((id) => ({ id, p: this.room.players.get(id), r: Math.random() }))
@@ -67,17 +84,19 @@ export class Match {
     const { teams } = this.assignTeams();
     this.pick = { teams, chars: {} };
     this.phase = 'pick';
-    this.phaseEndsAt = now() + CONFIG.pickSeconds;
+    const pickSec = this.opts.solo ? 2.5 : CONFIG.pickSeconds;
+    if (this.opts.solo) this.pick.chars[this.opts.solo.humanId] = this.opts.solo.char;
+    this.phaseEndsAt = now() + pickSec;
     this.sendPick();
     clearTimeout(this.phaseTimer);
-    this.phaseTimer = setTimeout(() => this.beginPlay(), CONFIG.pickSeconds * 1000);
+    this.phaseTimer = setTimeout(() => this.beginPlay(), pickSec * 1000);
   }
 
   sendPick() {
     const list = Object.entries(this.pick.teams).map(([id, team]) => ({
       id, team, name: this.room.players.get(id)?.name || '?', char: this.pick.chars[id] || null,
     }));
-    this.room.broadcast('pick', { round: this.roundNo, of: CONFIG.roundsPerMatch, endsIn: Math.max(0, this.phaseEndsAt - now()), list });
+    this.room.broadcast('pick', { round: this.roundNo, of: this.rounds, endsIn: Math.max(0, this.phaseEndsAt - now()), list });
   }
 
   choose(pid, charId) {
@@ -91,7 +110,7 @@ export class Match {
     this.pick.chars[pid] = charId;
     this.sendPick();
     const all = Object.keys(this.pick.teams).every((id) => this.pick.chars[id]);
-    if (all) { clearTimeout(this.phaseTimer); this.phaseTimer = setTimeout(() => this.beginPlay(), 1500); }
+    if (all && !this.opts.solo) { clearTimeout(this.phaseTimer); this.phaseTimer = setTimeout(() => this.beginPlay(), 1500); }
   }
 
   beginPlay() {
@@ -108,20 +127,27 @@ export class Match {
     this.phase = 'play';
     for (const id of Object.keys(this.pick.teams)) this.room.emitTo(id, 'roundStart', this.round.staticFor(id));
     this.room.emitTo('host', 'roundStart', this.round.staticFor('host'));
-    clearInterval(this.timer);
+    this.sendAcc = 0;
+    this.timer = true;
+    schedule(this);
+  }
+
+  // 測試用：把這場從共用計時器拿掉，改由測試程式自己推進
+  detach() { unschedule(this); }
+
+  // 共用計時器每 1/20 秒呼叫一次
+  step() {
+    if (!this.round) return;
     const dt = 1 / CONFIG.tickRate;
-    let acc = 0;
-    this.timer = setInterval(() => {
-      if (!this.round) return;
-      this.round.tick(dt);
-      acc += dt;
-      if (acc >= 1 / CONFIG.sendRate - 1e-6) { acc = 0; this.round.sendSnapshots(); }
-      if (this.round.over) this.endRound();
-    }, 1000 / CONFIG.tickRate);
+    this.round.tick(dt);
+    if (this.opts.solo) for (const b of this.opts.solo.bots.values()) b.update(dt, this.round);
+    this.sendAcc += dt;
+    if (this.sendAcc >= 1 / CONFIG.sendRate - 1e-6) { this.sendAcc = 0; this.round.sendSnapshots(); }
+    if (this.round.over) this.endRound();
   }
 
   endRound() {
-    clearInterval(this.timer); this.timer = null;
+    unschedule(this); this.timer = null;
     const R = this.round;
     const res = R.result();
     this.history.push(res);
@@ -131,11 +157,11 @@ export class Match {
       this.artifactLog.set(a.id, rec);
     }
     this.phase = 'result';
-    const last = this.roundNo >= CONFIG.roundsPerMatch;
-    this.room.broadcast('roundEnd', { ...res, last, endsIn: CONFIG.resultSeconds, scores: this.scoreboard() });
+    const last = this.roundNo >= this.rounds;
+    this.room.broadcast('roundEnd', { ...res, last, endsIn: this.resultSeconds, scores: this.scoreboard() });
     this.round = null;
     clearTimeout(this.phaseTimer);
-    this.phaseTimer = setTimeout(() => (last ? this.finish() : this.nextRound()), CONFIG.resultSeconds * 1000);
+    this.phaseTimer = setTimeout(() => (last ? this.finish() : this.nextRound()), this.resultSeconds * 1000);
   }
 
   finish() {
@@ -144,7 +170,8 @@ export class Match {
       const a = ARTIFACTS.find((x) => x.id === r.id);
       return { id: r.id, name: a.name, museum: a.museum, intro: a.intro, stolen: r.stolen, by: r.by };
     }).sort((a, b) => b.stolen - a.stolen);
-    this.room.broadcast('final', { scores: this.scoreboard(), history: this.history.map((h) => ({ winner: h.winner, reason: h.reason })), artifacts: arts });
+    const solo = this.opts.solo ? { difficulty: this.opts.solo.diff.label, mode: this.opts.solo.mode } : null;
+    this.room.broadcast('final', { scores: this.scoreboard(), history: this.history.map((h) => ({ winner: h.winner, reason: h.reason })), artifacts: arts, solo });
   }
 
   scoreboard() {
@@ -733,7 +760,7 @@ export class Round {
     const role = viewer === 'host' ? 'host' : e?.team;
     const showHidden = role !== 'thief' || e?.char === 'hacker';
     return {
-      you: viewer, role, char: e?.char || null, roundNo: this.match.roundNo, of: CONFIG.roundsPerMatch,
+      you: viewer, role, char: e?.char || null, roundNo: this.match.roundNo, of: this.match.rounds,
       w: m.w, h: m.h, tiles: m.tiles.join(''),
       rooms: m.rooms.map((r) => ({ id: r.id, x0: r.x0, y0: r.y0, name: r.name, zone: r.zone, template: r.template })),
       doors: m.doors.map((d) => ({ id: d.id, x: d.x, y: d.y, dir: d.dir, tiles: d.tiles })),

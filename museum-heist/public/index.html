@@ -28,6 +28,7 @@
       <button class="big primary" id="btnJoin">加入遊戲</button>
       <button class="big ghost" id="btnTeacher">老師開房</button>
     </div>
+    <div class="row gap center" style="margin-top:14px"><button class="big solo" id="btnSolo">單人挑戰（跟電腦對戰）</button></div>
     <div class="ver" id="ver"></div>
   </div>
 </section>
@@ -40,6 +41,26 @@
     <label>暱稱（最多 8 個字，不用真名）<input id="inName" maxlength="8" autocomplete="off" placeholder="例如：午夜黑貓"></label>
     <div class="err" id="joinErr"></div>
     <div class="row gap"><button class="ghost" data-go="home">返回</button><button class="primary" id="btnDoJoin">加入</button></div>
+  </div>
+</section>
+
+<!-- 單人挑戰（v1.3） -->
+<section id="solo" class="screen">
+  <div class="soloWrap">
+    <h2>單人挑戰</h2>
+    <div class="soloRow"><span class="soloLabel">暱稱</span><input id="soloName" maxlength="8" autocomplete="off" placeholder="例如：午夜黑貓"></div>
+    <div class="soloRow"><span class="soloLabel">模式</span>
+      <button class="seg" data-mode="1v1">1 對 1<small>你和 1 個電腦對手</small></button>
+      <button class="seg" data-mode="2v2">2 對 2<small>你帶 1 個電腦隊友，對上 2 個電腦</small></button>
+    </div>
+    <div class="soloRow"><span class="soloLabel">陣營</span>
+      <button class="seg thief" data-team="thief">大盜<small>把文物運到出口</small></button>
+      <button class="seg guard" data-team="guard">守衛<small>守住文物、抓住大盜</small></button>
+    </div>
+    <div id="soloChars" class="cards"></div>
+    <p class="hint center">一局 4 分鐘。電腦的難度每場隨機（簡單、普通或困難），打完才公布。</p>
+    <div class="err center" id="soloErr"></div>
+    <div class="row gap center"><button class="ghost" data-go="home">返回</button><button class="primary big" id="btnSoloGo">開始挑戰</button></div>
   </div>
 </section>
 
@@ -145,10 +166,11 @@
   <div class="finalWrap">
     <h1>比賽結束</h1>
     <div class="finalGrid">
-      <div class="card"><h2>排名</h2><ol id="finalScores"></ol></div>
+      <div class="card"><h2 id="finalScoresTitle">排名</h2><ol id="finalScores"></ol></div>
       <div class="card grow"><h2>今晚的文物</h2><div id="finalArts"></div></div>
     </div>
-    <div class="row gap center"><button class="primary" id="btnBackLobby">回大廳</button></div>
+    <div class="finalSolo" id="finalSolo"></div>
+    <div class="row gap center"><button class="ghost" id="btnFinalHome" style="display:none">回首頁</button><button class="primary" id="btnBackLobby">回大廳</button></div>
   </div>
 </section>
 

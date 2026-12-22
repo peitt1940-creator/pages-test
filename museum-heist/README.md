@@ -31,3 +31,9 @@ TEACHER_PASSWORD=自己設 node server.js
 ## 調整
 
 角色數值、展品介紹、一局時間都在 `public/shared/data.js`。
+
+## 單人挑戰（v1.3）
+- 首頁按「單人挑戰」，不用老師密碼。選 1對1 或 2對2、大盜或守衛、角色，空位由電腦補上，打 1 局。
+- 電腦難度每場隨機（簡單／普通／困難），結束畫面才公布。電腦只看得到真人在同位置看得到的東西。
+- 免費主機運算力有限，同時最多 8 間單人房（`server.js` 的 `MAX_SOLO`）。
+- 測試：`node test/bot-sim.js` 看各難度勝率，`node test/solo-load.js 8` 量伺服器負載。

@@ -78,6 +78,48 @@ function enterLobby() {
   show('lobby');
 }
 
+// ── 單人挑戰（v1.3）──
+const SOLO = { mode: '1v1', team: 'thief', char: null };
+function renderSoloChars() {
+  const pool = SOLO.team === 'thief' ? THIEF_CHARS : GUARD_CHARS;
+  if (!pool.some((c) => c.id === SOLO.char)) SOLO.char = pool[0].id;
+  document.querySelectorAll('#solo [data-mode]').forEach((b) => b.classList.toggle('sel', b.dataset.mode === SOLO.mode));
+  document.querySelectorAll('#solo [data-team]').forEach((b) => b.classList.toggle('sel', b.dataset.team === SOLO.team));
+  const box = $('soloChars'); box.innerHTML = '';
+  for (const c of pool) {
+    const el = document.createElement('div');
+    el.className = 'ccard' + (SOLO.char === c.id ? ' mine' : '');
+    el.innerHTML = `<div class="dot" style="background:#${c.color.toString(16).padStart(6, '0')}"></div><h3></h3><p><b>被動：</b><span class="ps"></span></p><p><b>技能：</b><span class="sk"></span>（冷卻 ${c.cd} 秒）</p>`;
+    el.querySelector('h3').textContent = c.name;
+    el.querySelector('.ps').textContent = c.passive;
+    el.querySelector('.sk').textContent = c.skill;
+    el.onclick = () => { SOLO.char = c.id; renderSoloChars(); };
+    box.appendChild(el);
+  }
+}
+document.querySelectorAll('#solo [data-mode]').forEach((b) => (b.onclick = () => { SOLO.mode = b.dataset.mode; renderSoloChars(); }));
+document.querySelectorAll('#solo [data-team]').forEach((b) => (b.onclick = () => { SOLO.team = b.dataset.team; renderSoloChars(); }));
+function openSolo() {
+  $('soloErr').textContent = '';
+  if (!$('soloName').value) $('soloName').value = localStorage.getItem('mh_solo_name') || S.name || '';
+  renderSoloChars();
+  show('solo');
+}
+$('btnSolo').onclick = openSolo;
+$('btnSoloGo').onclick = async () => {
+  $('soloErr').textContent = '';
+  const name = $('soloName').value.trim();
+  if (!name) return ($('soloErr').textContent = '請輸入暱稱');
+  $('btnSoloGo').disabled = true;
+  const r = await ask('soloStart', { name, mode: SOLO.mode, team: SOLO.team, char: SOLO.char });
+  $('btnSoloGo').disabled = false;
+  if (!r?.ok) return ($('soloErr').textContent = r?.msg || '開始失敗，請再試一次');
+  localStorage.setItem('mh_solo_name', name);
+  S.pid = r.pid; S.name = r.name; S.code = r.code; S.isHost = false; S.solo = true;
+  sessionStorage.setItem('mh_player', JSON.stringify({ code: r.code, pid: r.pid, key: r.key }));
+  sessionStorage.removeItem('mh_host');
+};
+
 // ── 老師 ──
 $('btnTeacher').onclick = () => {
   const tok = localStorage.getItem('mh_teacher_token');
@@ -118,9 +160,11 @@ $('btnStart').onclick = async () => {
 $('btnCloseRoom').onclick = () => { sessionStorage.removeItem('mh_host'); location.href = '/'; };
 $('btnStopMatch').onclick = async () => { if (confirm('確定要結束這場比賽，回到大廳嗎？')) await ask('host', { cmd: 'stop' }); };
 $('btnBackLobby').onclick = async () => {
+  if (S.solo) return openSolo();
   if (S.isHost) await ask('host', { cmd: 'stop' });
   else enterLobby();
 };
+$('btnFinalHome').onclick = () => { sessionStorage.removeItem('mh_player'); S.solo = false; S.pid = null; show('home'); };
 
 socket.on('lobby', (d) => {
   S.code = d.code;
@@ -550,26 +594,38 @@ function buildCamPanel() {
 // ── 結果 ──
 socket.on('roundEnd', (d) => {
   const meTeam = d.teams.find((t) => t.id === S.pid)?.team;
+  S.myTeam = meTeam;
   const win = d.winner === 'thief' ? '大盜獲勝！' : '守衛獲勝！';
   $('resTitle').textContent = S.isHost || !meTeam ? win : meTeam === d.winner ? `你們贏了！（${win}）` : `這局輸了（${win}）`;
   $('resTitle').style.color = d.winner === 'thief' ? 'var(--thief)' : 'var(--guard)';
   $('resReason').textContent = d.reason;
   $('resLoot').textContent = d.stolen.length ? `被偷走的文物：${d.stolen.join('、')}（${d.stolenValue} / ${d.totalValue}）` : '這局沒有文物被偷走';
-  $('resNext').textContent = d.last ? '馬上公布最後結果…' : `${d.endsIn} 秒後進入下一局，陣營交換`;
+  $('resNext').textContent = d.last ? (S.solo ? '馬上公布結果和電腦難度…' : '馬上公布最後結果…') : `${d.endsIn} 秒後進入下一局，陣營交換`;
   $('result').classList.add('show');
   S.watching = [];
 });
 socket.on('final', (d) => {
   $('result').classList.remove('show');
-  $('finalScores').innerHTML = d.scores.map((s) => {
-    const st = s.stats || {};
-    const bits = [st.steal && `偷出 ${st.steal} 件`, st.rescue && `救人 ${st.rescue} 次`, st.catch && `抓到 ${st.catch} 次`, st.unmask && `識破變裝 ${st.unmask} 次`].filter(Boolean).join('、');
-    return `<li>${esc(s.name)}　${s.score} 分<small>${bits || '—'}</small></li>`;
-  }).join('');
+  const statBits = (st = {}) => [st.steal && `偷出 ${st.steal} 件`, st.rescue && `救人 ${st.rescue} 次`, st.catch && `抓到 ${st.catch} 次`, st.unmask && `識破變裝 ${st.unmask} 次`].filter(Boolean).join('、');
+  if (d.solo) {
+    // 單人挑戰：不排名，只說輸贏和自己的表現
+    const w = d.history?.[0]?.winner;
+    const me = d.scores.find((s) => s.id === S.pid);
+    const won = w && S.myTeam === w;
+    $('finalScoresTitle').textContent = '這局結果'; $('finalScores').style.listStyle = 'none';
+    $('finalScores').innerHTML = `<li>${won ? '你們贏了！' : '這局輸了'}<small>${esc(d.history?.[0]?.reason || '')}</small></li>` +
+      `<li>你的表現<small>${statBits(me?.stats) || '這局沒有偷出或抓到'}</small></li>`;
+  } else {
+    $('finalScoresTitle').textContent = '排名'; $('finalScores').style.listStyle = '';
+    $('finalScores').innerHTML = d.scores.map((s) => `<li>${esc(s.name)}　${s.score} 分<small>${statBits(s.stats) || '—'}</small></li>`).join('');
+  }
   $('finalArts').innerHTML = d.artifacts.map((a) => `
     <div class="art ${a.stolen ? 'stolen' : 'safe'}"><span class="tag">${a.stolen ? '被偷走・' + a.by.map(esc).join('、') : '守住了'}</span>
       <h3>${esc(a.name)}</h3><div class="m">${esc(a.museum)}</div><p>${esc(a.intro)}</p></div>`).join('');
-  $('btnBackLobby').textContent = S.isHost ? '回大廳（可以再開一場）' : '回大廳';
+  S.solo = !!d.solo;
+  $('finalSolo').textContent = d.solo ? `這局電腦是：${d.solo.difficulty}（${d.solo.mode === '2v2' ? '2 對 2' : '1 對 1'}）` : '';
+  $('btnFinalHome').style.display = d.solo ? 'inline-block' : 'none';
+  $('btnBackLobby').textContent = d.solo ? '再來一局' : S.isHost ? '回大廳（可以再開一場）' : '回大廳';
   S.st = null;
   show('final');
 });

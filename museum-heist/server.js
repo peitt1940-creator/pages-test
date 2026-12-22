@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
 import { Match } from './src/game.js';
+import { Bot, pickDifficulty } from './src/bot.js';
 import { CONFIG, THIEF_CHARS, GUARD_CHARS, VERSION } from './public/shared/data.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -49,7 +50,7 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, headers); res.end(f.buf);
 });
 
-const io = new Server(server, { perMessageDeflate: { threshold: 256 }, pingInterval: 20000, pingTimeout: 25000 });
+const io = new Server(server, { perMessageDeflate: { threshold: 256, zlibDeflateOptions: { level: 1, memLevel: 7 } }, pingInterval: 20000, pingTimeout: 25000 });
 
 // ── 老師身分 ──
 const teacherToken = () => crypto.createHmac('sha256', TEACHER_PASSWORD).update('museum-heist-teacher').digest('hex');
@@ -65,21 +66,24 @@ const newCode = () => {
   }
   return null;
 };
+const MAX_SOLO = 8; // 測過：本機 10 間單人房約用 0.12 顆核心，Render 免費方案只有 0.1 顆
+const BOT_NAMES = ['夜鷹', '銀狐', '黑豹', '石像', '貓頭鷹', '飛鼠', '海盜', '雪豹', '烏鴉', '狐狸'];
 const cleanName = (s) => String(s || '').replace(/[<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, 8);
 
-function makeRoom(code) {
+function makeRoom(code, solo = null) {
   const room = {
-    code, hostSocket: null, hostKey: crypto.randomBytes(12).toString('hex'), createdAt: Date.now(), lastActive: Date.now(),
+    code, solo: !!solo, hostSocket: null, hostKey: crypto.randomBytes(12).toString('hex'), createdAt: Date.now(), lastActive: Date.now(),
     players: new Map(), // id → { id, name, key, socketId, connected }
     emitTo(id, ev, data) {
       if (id === 'host') { if (this.hostSocket) io.to(this.hostSocket).emit(ev, data); return; }
       const p = this.players.get(id);
+      if (p?.bot) { p.bot.onEvent(ev, data); return; }
       if (p?.socketId && p.connected) io.to(p.socketId).emit(ev, data);
     },
     broadcast(ev, data) { io.to('room:' + code).emit(ev, data); },
     playerIds() { return [...this.players.values()].filter((p) => p.connected).map((p) => p.id); },
   };
-  room.match = new Match(room);
+  room.match = new Match(room, solo ? { solo } : {});
   rooms.set(code, room);
   return room;
 }
@@ -119,7 +123,7 @@ io.on('connection', (socket) => {
   socket.on('createRoom', (d, cb) => {
     if (typeof cb !== 'function') return;
     if (!TEACHER_PASSWORD || String(d?.token || '') !== teacherToken()) return cb({ ok: false, msg: '老師密碼已失效，請重新輸入' });
-    if (rooms.size >= 20) return cb({ ok: false, msg: '目前房間太多，請稍後再試' });
+    if ([...rooms.values()].filter((r) => !r.solo).length >= 20) return cb({ ok: false, msg: '目前房間太多，請稍後再試' });
     const code = newCode();
     room = makeRoom(code); isHost = true; room.hostSocket = socket.id;
     socket.join('room:' + code);
@@ -157,6 +161,7 @@ io.on('connection', (socket) => {
         return;
       }
     }
+    if (r.solo) return cb({ ok: false, msg: '找不到這個房號' });
     if (r.match.phase !== 'lobby') return cb({ ok: false, msg: '比賽進行中，請等下一場' });
     const name = cleanName(d?.name);
     if (!name) return cb({ ok: false, msg: '請輸入暱稱' });
@@ -168,6 +173,46 @@ io.on('connection', (socket) => {
     socket.join('room:' + r.code);
     cb({ ok: true, pid: p.id, key: p.key, code: r.code, name, phase: r.match.phase });
     pushLobby(r);
+  });
+
+  // v1.3 單人挑戰：不用老師密碼，空位由電腦補上，只打 1 局
+  socket.on('soloStart', (d, cb) => {
+    if (typeof cb !== 'function') return;
+    const mode = d?.mode === '2v2' ? '2v2' : d?.mode === '1v1' ? '1v1' : null;
+    const team = d?.team === 'guard' ? 'guard' : d?.team === 'thief' ? 'thief' : null;
+    const pool = team === 'guard' ? GUARD_CHARS : THIEF_CHARS;
+    const char = pool.find((c) => c.id === d?.char)?.id;
+    if (!mode || !team || !char) return cb({ ok: false, msg: '請選好模式、陣營和角色' });
+    const name = cleanName(d?.name) || '玩家';
+    // 同一個連線只留一間單人房：先關掉舊的
+    if (room?.solo) { closeRoom(room.code, null); room = null; pid = null; }
+    if ([...rooms.values()].filter((r) => r.solo).length >= MAX_SOLO) return cb({ ok: false, msg: '現在玩單人挑戰的人太多了，請稍後再試' });
+    const code = newCode();
+    if (!code) return cb({ ok: false, msg: '請稍後再試' });
+    const diff = pickDifficulty();
+    const per = mode === '2v2' ? 2 : 1;
+    const human = { id: crypto.randomBytes(5).toString('hex'), key: crypto.randomBytes(10).toString('hex'), name, socketId: socket.id, connected: true, score: 0, guardCount: 0, stats: {} };
+    const teams = { [human.id]: team };
+    const bots = new Map();
+    const names = BOT_NAMES.slice().sort(() => Math.random() - 0.5);
+    const botPlayers = [];
+    const addBot = (t) => {
+      const id = 'b' + crypto.randomBytes(4).toString('hex');
+      const b = new Bot(id, diff); bots.set(id, b);
+      botPlayers.push({ id, key: '', name: '電腦・' + names.pop(), bot: b, connected: true, score: 0, guardCount: 0, stats: {} });
+      teams[id] = t;
+    };
+    for (let i = 1; i < per; i++) addBot(team);
+    for (let i = 0; i < per; i++) addBot(team === 'thief' ? 'guard' : 'thief');
+    const r = makeRoom(code, { humanId: human.id, team, char, mode, diff, bots, teams });
+    r.players.set(human.id, human);
+    for (const bp of botPlayers) r.players.set(bp.id, bp);
+    room = r; pid = human.id;
+    socket.join('room:' + code);
+    cb({ ok: true, pid: human.id, key: human.key, code, name, phase: 'pick' });
+    const err = r.match.start();
+    if (err) console.error('[單人]', err);
+    console.log(`[單人 ${code}] ${mode} ${team}/${char} 難度 ${diff.label}`);
   });
 
   // 老師操作
@@ -221,10 +266,24 @@ io.on('connection', (socket) => {
   });
 });
 
-// 清掉沒人用的房間（30 分鐘沒動作）
+function closeRoom(code, why) {
+  const r = rooms.get(code);
+  if (!r) return;
+  if (why) r.broadcast('closed', {});
+  r.match.stop();
+  rooms.delete(code);
+}
+
+// 清掉沒人用的房間（多人房 10 分鐘沒人、30 分鐘沒動作；單人房真人離開 2 分鐘）
 setInterval(() => {
   const t = Date.now();
   for (const [code, r] of rooms) {
+    if (r.solo) {
+      const human = [...r.players.values()].find((p) => !p.bot);
+      if (!human?.connected && t - r.lastActive > 2 * 60 * 1000) { closeRoom(code, null); console.log(`[單人 ${code}] 關閉（玩家離開）`); }
+      else if (t - r.lastActive > 15 * 60 * 1000) { closeRoom(code, 'idle'); console.log(`[單人 ${code}] 關閉（太久沒動作）`); }
+      continue;
+    }
     const anyone = r.hostSocket || [...r.players.values()].some((p) => p.connected);
     if (!anyone && t - r.lastActive > 10 * 60 * 1000) { r.match.stop(); rooms.delete(code); console.log(`[房間 ${code}] 關閉（沒人）`); }
     else if (t - r.lastActive > 30 * 60 * 1000) { r.broadcast('closed', {}); r.match.stop(); rooms.delete(code); console.log(`[房間 ${code}] 關閉（太久沒動作）`); }
